@@ -98,13 +98,15 @@ Results are cached in `~/.xreader/cache.db` (SQLite). Posts don't change, so cac
 
 ## How It Works
 
-xreader sends post URLs to xAI's Grok model, which has native access to X/Twitter content. Grok reads the post and returns structured data — no scraping or Twitter API required.
+xreader uses xAI's **Responses API** (`/v1/responses`) with the built-in `x_search` tool. This gives Grok native, real-time access to X/Twitter content — no scraping, no browser automation, no Twitter API tokens required.
 
-**Model:** `grok-3-mini-fast` (cheapest and fastest xAI model)
+**Model:** `grok-4-fast-non-reasoning`
+
+> **Important:** The `x_search` built-in tool requires a **grok-4 family** model. Older models (grok-3, grok-3-mini) do not support server-side tools and will return hallucinated content instead of real post data.
 
 ## Cost
 
-xAI API pricing applies. `grok-3-mini-fast` is extremely cheap — typical cost is fractions of a cent per post extraction. Caching ensures you never pay twice for the same post.
+xAI API pricing applies. Each extraction costs a few cents depending on post length. Caching ensures you never pay twice for the same post. Long threads cost more due to higher token output.
 
 ## Contributing
 
