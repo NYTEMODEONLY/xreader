@@ -17,8 +17,8 @@ from typing import Optional
 
 __version__ = "0.1.0"
 
-API_ENDPOINT = "https://api.x.ai/v1/chat/completions"
-MODEL = "grok-3-mini-fast"
+API_ENDPOINT = "https://api.x.ai/v1/responses"
+MODEL = "grok-4-fast-non-reasoning"
 CACHE_DIR = Path.home() / ".xreader"
 CACHE_DB = CACHE_DIR / "cache.db"
 
@@ -131,13 +131,15 @@ def set_cached(url: str, response: str):
 
 
 def call_xai(url: str, api_key: str) -> str:
-    """Call xAI API to extract post content."""
+    """Call xAI Responses API with x_search tool to extract post content."""
     payload = json.dumps({
         "model": MODEL,
-        "messages": [
+        "input": [
             {"role": "user", "content": EXTRACTION_PROMPT + url}
         ],
-        "temperature": 0,
+        "tools": [
+            {"type": "x_search"}
+        ],
     }).encode()
 
     req = urllib.request.Request(
@@ -152,9 +154,24 @@ def call_xai(url: str, api_key: str) -> str:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             data = json.loads(resp.read().decode())
-            return data["choices"][0]["message"]["content"]
+            # Extract text from the Responses API output format
+            for item in data.get("output", []):
+                if item.get("type") == "message":
+                    for content in item.get("content", []):
+                        if isinstance(content, dict) and content.get("type") == "output_text":
+                            return content.get("text", "")
+                        elif isinstance(content, str):
+                            return content
+            # Fallback: try to find any output_text in nested structures
+            for item in data.get("output", []):
+                content = item.get("content")
+                if isinstance(content, list):
+                    for c in content:
+                        if isinstance(c, dict) and c.get("type") == "output_text":
+                            return c.get("text", "")
+            raise RuntimeError(f"No text output in response: {json.dumps(data)[:500]}")
     except urllib.error.HTTPError as e:
         body = e.read().decode() if e.fp else ""
         raise RuntimeError(f"xAI API error {e.code}: {body}") from e
